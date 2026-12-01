@@ -1,0 +1,53 @@
+name: CI-CD Examen 1
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Validar proyecto
+    runs-on: [self-hosted, examen1]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validar Docker Compose
+        run: docker compose config --quiet
+
+      - name: Verificar Dockerfiles
+        run: |
+          test -f simple-crud-api/Dockerfile
+          test -f simple-crud-frontend/Dockerfile
+
+  build:
+    name: Construir contenedores
+    needs: test
+    runs-on: [self-hosted, examen1]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir imagenes Docker
+        run: docker compose build
+
+  deploy:
+    name: Desplegar y verificar
+    needs: build
+    runs-on: [self-hosted, examen1]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Levantar contenedores
+        run: docker compose up -d --no-build
+
+      - name: Probar frontend
+        run: curl -fsS --retry 12 --retry-delay 5 --retry-connrefused http://localhost:3011/ > /dev/null
+
+      - name: Probar API
+        run: curl -fsS --retry 12 --retry-delay 5 --retry-connrefused http://localhost:3011/api/products > /dev/null
+
+      - name: Mostrar contenedores
+        run: docker compose ps
